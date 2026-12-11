@@ -5,7 +5,7 @@
 <p align="center"><i>An unofficial MCP server for Tistory blogs — an AI writing assistant where a human reviews before anything goes public.</i></p>
 <p align="center"><a href="https://github.com/jangsejong/tistory-mcp/blob/main/README.en.md">English README</a></p>
 
-[![PyPI](https://img.shields.io/pypi/v/tistory-mcp)](https://pypi.org/project/tistory-mcp/)
+[![PyPI](https://img.shields.io/pypi/v/tistory-mcp)](https://pypi.org/project/tistory-mcp/) 
 [![Python](https://img.shields.io/pypi/pyversions/tistory-mcp)](https://pypi.org/project/tistory-mcp/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/jangsejong/tistory-mcp/blob/main/LICENSE)
 [![CI](https://github.com/jangsejong/tistory-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/jangsejong/tistory-mcp/actions/workflows/ci.yml)
