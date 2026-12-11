@@ -9,6 +9,7 @@
 [![Python](https://img.shields.io/pypi/pyversions/tistory-mcp)](https://pypi.org/project/tistory-mcp/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/jangsejong/tistory-mcp/blob/main/LICENSE)
 [![CI](https://github.com/jangsejong/tistory-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/jangsejong/tistory-mcp/actions/workflows/ci.yml)
+[![tistory-mcp MCP server](https://glama.ai/mcp/servers/jangsejong/tistory-mcp/badges/score.svg)](https://glama.ai/mcp/servers/jangsejong/tistory-mcp)
 
 [<img src="https://img.shields.io/badge/VS_Code-VS_Code?style=flat-square&label=Install%20Server&color=0098FF" alt="Install in VS Code">](https://insiders.vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522tistory%2522%252C%2522command%2522%253A%2522uvx%2522%252C%2522args%2522%253A%255B%2522tistory-mcp%2522%255D%257D) [<img src="https://cursor.com/deeplink/mcp-install-dark.svg" alt="Install in Cursor">](https://cursor.com/en/install-mcp?name=tistory&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJ0aXN0b3J5LW1jcCJdfQ%3D%3D)
 
@@ -138,7 +139,9 @@ claude mcp remove tistory
 ```text
 /plugin marketplace add jangsejong/tistory-mcp
 /plugin install tistory@tistory-mcp
-``` 로그인 도구가 도중에 끊기면 서버 항목에 `"timeout"`(밀리초)을 주거나 `MCP_TOOL_TIMEOUT` 환경변수를 늘리고, 그래도 안 되면 터미널에서 `tistory-mcp login` 을 쓰세요.
+```
+
+로그인 도구가 도중에 끊기면 서버 항목에 `"timeout"`(밀리초)을 주거나 `MCP_TOOL_TIMEOUT` 환경변수를 늘리고, 그래도 안 되면 터미널에서 `tistory-mcp login` 을 쓰세요.
 
 </details>
 
@@ -447,6 +450,13 @@ AI 가 쓰고 사람이 검토한 뒤 공개하는 기본 흐름입니다.
 - [aiarchitecturedev/aiarchitect-blog-mcp](https://github.com/aiarchitecturedev/aiarchitect-blog-mcp) — 도구 annotation 과 fail-closed 패턴을 참고했습니다.
 
 ## Changelog
+
+### v0.2.1 (2026-12-12)
+- 문서: 설치 안내의 코드 블록이 닫히지 않아 「Claude Desktop」 이하 항목까지 코드로 보이던 문제 수정
+- 문서: README(한/영)에 Glama 디렉터리 배지 추가
+- 배포: Gemini CLI 확장 매니페스트 `gemini-extension.json` 추가(`uvx tistory-mcp` 를 등록)
+- 메타데이터: MCP Registry 설명(`server.json`)에 한글 표기 '티스토리'와 비공개 기본값 명시
+- 코드 변경 없음
 
 ### v0.2.0 (2026-10-27)
 - 문서: 세션 수명 서술 정정 — "며칠~몇 주"가 아니라 실측 한 시간 남짓 만에 만료될 수 있음(`TSSESSION` 은 만료일 없는 세션 쿠키)

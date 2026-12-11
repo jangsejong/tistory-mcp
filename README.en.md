@@ -7,6 +7,7 @@
 [![Python](https://img.shields.io/pypi/pyversions/tistory-mcp)](https://pypi.org/project/tistory-mcp/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/jangsejong/tistory-mcp/blob/main/LICENSE)
 [![CI](https://github.com/jangsejong/tistory-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/jangsejong/tistory-mcp/actions/workflows/ci.yml)
+[![tistory-mcp MCP server](https://glama.ai/mcp/servers/jangsejong/tistory-mcp/badges/score.svg)](https://glama.ai/mcp/servers/jangsejong/tistory-mcp)
 
 [<img src="https://img.shields.io/badge/VS_Code-VS_Code?style=flat-square&label=Install%20Server&color=0098FF" alt="Install in VS Code">](https://insiders.vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522tistory%2522%252C%2522command%2522%253A%2522uvx%2522%252C%2522args%2522%253A%255B%2522tistory-mcp%2522%255D%257D) [<img src="https://cursor.com/deeplink/mcp-install-dark.svg" alt="Install in Cursor">](https://cursor.com/en/install-mcp?name=tistory&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJ0aXN0b3J5LW1jcCJdfQ%3D%3D)
 

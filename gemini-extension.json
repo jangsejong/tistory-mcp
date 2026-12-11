@@ -1,0 +1,13 @@
+{
+  "name": "tistory-mcp",
+  "version": "0.2.1",
+  "description": "Unofficial Tistory (티스토리) MCP server: publish (private by default), edit, drafts, images.",
+  "mcpServers": {
+    "tistory": {
+      "command": "uvx",
+      "args": [
+        "tistory-mcp"
+      ]
+    }
+  }
+}
