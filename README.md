@@ -42,6 +42,8 @@
 | 브라우저 CDP 주소 | loopback(`127.0.0.1`/`localhost`)만 허용 | `TISTORY_MCP_ALLOW_REMOTE_CDP=1` |
 | 본문 HTML | [nh3](https://github.com/messense/nh3) 로 정화 — `script`·`on*` 제거, 링크 스킴은 `http`/`https`/`mailto`/`tel` 만 | — |
 | 이미지 치환자 | `tistory_upload_image` 가 돌려준 형식과 정확히 일치해야 통과 | — |
+| 사라지는 본문 | 변환·정화 뒤 내용이 남지 않으면 발행·수정 거부. 닫히지 않은 `<script>`·`<style>`·주석 때문에 뒷부분이 잘리는 본문도 거부 | 태그 이름은 백틱으로 감싸거나 `&lt;script&gt;` 로 쓰기 |
+| 초안 덮어쓰기 | 자동저장 슬롯에 글이 있으면 `tistory_save_draft` 거부 | 사용자 확인 뒤 `overwrite=true` |
 
 ## 빠른 시작 (3단계)
 
@@ -302,7 +304,7 @@ ssh -R 9222:127.0.0.1:9222 user@server     # 로컬 PC 에서 실행 — 서버�
 | `tistory_update_post` | 쓰기 | 본문 **전체** 교체. 제목·카테고리·공개 범위·슬러그·태그는 생략하면 유지. `content_format` 기본 `html`(마크다운이면 명시) | 필요 |
 | `tistory_delete_post` | 파괴적 | 영구 삭제. `confirm=true` 필수 | 필요 |
 | `tistory_upload_image` | 쓰기 | 이미지(png/jpg/gif/webp, 20MB) 업로드 → `substitution`(본문에 그대로 붙여넣기) + `attachment_ref`(`attachments` 에 전달하지 않으면 약 15일 뒤 이미지가 깨짐) | 필요 |
-| `tistory_save_draft` | 쓰기 | 에디터 **자동저장 슬롯(1개)** 에 초안 기록 — 다음에 글쓰기를 열면 "이어서 작성"으로 복원. "임시저장 N개" 목록이 아니며 다시 저장하면 덮어씀 | 필요 |
+| `tistory_save_draft` | 쓰기 | 에디터 **자동저장 슬롯(1개)** 에 초안 기록 — 다음에 글쓰기를 열면 "이어서 작성"으로 복원. "임시저장 N개" 목록이 아닙니다. 슬롯에 쓰던 글이 있으면 거부하고, `overwrite=true` 일 때만 덮어씁니다 | 필요 |
 
 도구 설명은 영문과 한국어를 병기해 어느 언어로 대화해도 같은 안내를 받습니다.
 
@@ -410,6 +412,8 @@ AI 가 쓰고 사람이 검토한 뒤 공개하는 기본 흐름입니다.
 - **태그 표기가 바뀜** — 이미 쓰던 태그와 대소문자·띄어쓰기만 다른 태그는 기존 표기로 합쳐지는 것으로 보입니다. 티스토리 쪽 동작입니다.
 - **두 대의 PC 에서 같은 블로그에 로그인** — 동시 로그인 시 한쪽 세션이 끊기는지 확인되지 않았습니다. 한 PC 에서 쓰는 것을 권합니다.
 - **`update_post` 에 마크다운을 보냈더니 기호가 그대로 보임** — `update_post` 의 `content_format` 기본값은 `html` 입니다. 마크다운이면 `content_format="markdown"` 을 명시하세요(`publish_post` 는 기본 `markdown`).
+- **`닫히지 않은 <script> 태그` 오류** — 본문에 `<script>`·`<style>` 같은 태그 이름을 글자 그대로 쓴 경우입니다. HTML 에서는 그 뒤가 모두 태그 안으로 들어가 사라지므로 보내지 않습니다. 마크다운이면 백틱으로 감싸거나 코드 블록에 넣고, HTML 이면 `&lt;script&gt;` 로 쓰세요.
+- **표에 테두리가 없음** — 0.2.2 이하로 올린 글입니다. 0.2.3 부터 표에 에디터와 같은 `border="1"` 이 붙습니다. 이미 올린 글은 `tistory_update_post` 로 다시 보내야 바뀝니다.
 - **`get_post` 본문이 마크다운이 아님** — 티스토리는 마크다운을 저장하지 않습니다. 돌아오는 것은 스킨으로 렌더된 HTML 이며, 수정할 때는 그 HTML 을 되돌려 보내지 말고 새 본문을 써서 보내세요.
 
 ## 한계와 면책
@@ -450,8 +454,17 @@ AI 가 쓰고 사람이 검토한 뒤 공개하는 기본 흐름입니다.
 
 - [kim-se-hee/tistory-mcp](https://github.com/kim-se-hee/tistory-mcp) (MIT) — 티스토리 내부 엔드포인트를 실측해 정리한 `docs/api.md`. 이 저장소의 엔드포인트 지식은 그 문서를 따릅니다. npm 에 배포되는 별개의 TypeScript 프로젝트입니다.
 - [aiarchitecturedev/aiarchitect-blog-mcp](https://github.com/aiarchitecturedev/aiarchitect-blog-mcp) — 도구 annotation 과 fail-closed 패턴을 참고했습니다.
+- [tats-u/markdown-cjk-friendly](https://github.com/tats-u/markdown-cjk-friendly) (MIT) — 한글 옆 굵게 표시 규칙의 아이디어를 따랐습니다. 코드는 가져오지 않았습니다.
 
 ## Changelog
+
+### v0.2.3 (2026-12-16)
+- 수정: 본문이 말없이 사라지던 문제. 변환·정화 뒤 내용이 남지 않으면 발행·수정을 거부합니다. 닫히지 않은 `<script>`·`<style>`·`<iframe>`·주석 등으로 뒷부분이 잘리는 본문도 거부하고 고치는 방법을 알려 줍니다
+- 수정: `tistory_save_draft` 가 에디터에서 쓰던 자동저장 글을 확인 없이 덮어쓰던 문제. 슬롯에 글이 있으면 거부하고 `overwrite=true` 일 때만 덮어씁니다(인자 추가). 슬롯 상태를 읽지 못하면 저장하지 않습니다
+- 수정: `**"방법"**라는`, `**50%**가` 처럼 문장부호와 한글 사이에서 굵게·취소선 기호가 그대로 남던 문제. 기호가 2개 이상일 때만 적용합니다(`*` 하나와 말끝 물결표 `~~!` 는 종전대로)
+- 수정: 마크다운 표에 테두리가 없던 문제. 에디터와 같은 `border="1"` 과 `border-collapse` 를 붙입니다. 이미 올린 글은 다시 보내야 바뀝니다
+- 동작 변경: 빈 본문으로 `tistory_publish_post` 를 부르면 거부합니다
+- 실계정 확인은 하지 않았습니다(가짜 서버 시험만)
 
 ### v0.2.2 (2026-12-16)
 - 문서: 글 제목·본문이 사용 중인 AI 서비스로 전달된다는 안내와 설치 출처 안내 추가(README 한/영, SECURITY.md)

@@ -264,6 +264,9 @@ keyring 은 macOS Keychain · Linux Secret Service 만 안내 대상이며 Windo
 | `삭제는 되돌릴 수 없습니다. 사용자 확인 후 confirm=true 로 다시 호출하세요` | 의도된 동작. 사용자에게 확인한 뒤 `confirm=true` |
 | `visibility='protected' 는 password 가 필요합니다` | `password` 지정 |
 | `content 가 비어 있습니다. 빈 본문으로 덮어쓰기를 막기 위해 거부합니다` | 수정은 full body — 전체 본문을 보낸다 |
+| `변환·정화 뒤 본문에 남는 내용이 없어 보내지 않았습니다` | 본문이 스크립트·주석·svg 같은 제거 대상뿐이다. 글자나 이미지가 남게 고친다 |
+| `닫히지 않은 <script> 태그가 있어 그 뒤 본문이 사라지거나 깨집니다` | 태그 이름을 글자로 쓴 것이면 `&lt;script&gt;` 로 쓴다(마크다운이면 백틱도 된다). 실제 태그면 닫는다. `<iframe … />` 도 닫는 태그가 필요하다 |
+| `자동저장 슬롯에 이미 글이 있습니다` | 에디터에서 쓰던 글이 남아 있다. 사용자에게 확인한 뒤 `overwrite=true`, 둘 다 남기려면 비공개 발행 |
 | `허용되지 않는 확장자` / `파일이 너무 큽니다` | png/jpg/jpeg/gif/webp, 20MB 이하 |
 | 업로드 결과의 `width`/`height` 가 0 | JPEG 의 EXIF/ICC 가 커서 선두 64KB 에 크기가 없음 — `width`/`height` 인자로 지정 |
 

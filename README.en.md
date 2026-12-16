@@ -36,6 +36,8 @@ Default flow: write → publish as a **private** draft → read it in Tistory �
 | Browser CDP address | loopback only | `TISTORY_MCP_ALLOW_REMOTE_CDP=1` |
 | Body HTML | sanitized with [nh3](https://github.com/messense/nh3): `script`/`on*` removed, `http`/`https`/`mailto`/`tel` only | — |
 | Image substitutions | must match exactly what `tistory_upload_image` returned | — |
+| Vanishing body | publish/update refused when nothing is left after conversion and sanitizing, or when an unclosed `<script>`/`<style>`/comment would swallow the rest | wrap tag names in backticks or write `&lt;script&gt;` |
+| Draft overwrite | `tistory_save_draft` refused when the autosave slot already holds a draft | `overwrite=true` after the user agrees |
 
 ## Quick start
 
@@ -88,7 +90,7 @@ Use a dedicated `--user-data-dir` for that browser, since its cookies are read. 
 | `tistory_update_post` | write | Full-body update; keeps title/category/visibility/slug/tags when omitted; `content_format` defaults to `html` | yes |
 | `tistory_delete_post` | destructive | Permanent; requires `confirm=true` | yes |
 | `tistory_upload_image` | write | Returns `substitution` (paste into the body) + `attachment_ref` (pass in `attachments`, or the image breaks after ~15 days) | yes |
-| `tistory_save_draft` | write | Writes the editor's single autosave slot — not a list of drafts | yes |
+| `tistory_save_draft` | write | Writes the editor's single autosave slot — not a list of drafts. Refused when the slot already holds a draft, unless `overwrite=true` | yes |
 
 Tool titles and descriptions are bilingual (English + Korean).
 
@@ -131,5 +133,5 @@ Report vulnerabilities as described in [SECURITY.md](https://github.com/jangsejo
 
 - Contributions: [CONTRIBUTING.md](https://github.com/jangsejong/tistory-mcp/blob/main/CONTRIBUTING.md) · internals: [docs/ARCHITECTURE.md](https://github.com/jangsejong/tistory-mcp/blob/main/docs/ARCHITECTURE.md) · troubleshooting: [docs/TROUBLESHOOTING.md](https://github.com/jangsejong/tistory-mcp/blob/main/docs/TROUBLESHOOTING.md)
 - License: [MIT](https://github.com/jangsejong/tistory-mcp/blob/main/LICENSE)
-- Credits: [kim-se-hee/tistory-mcp](https://github.com/kim-se-hee/tistory-mcp) (MIT) for the endpoint observations in its `docs/api.md` — a separate project; [aiarchitecturedev/aiarchitect-blog-mcp](https://github.com/aiarchitecturedev/aiarchitect-blog-mcp) for the tool-annotation and fail-closed patterns.
+- Credits: [kim-se-hee/tistory-mcp](https://github.com/kim-se-hee/tistory-mcp) (MIT) for the endpoint observations in its `docs/api.md` — a separate project; [aiarchitecturedev/aiarchitect-blog-mcp](https://github.com/aiarchitecturedev/aiarchitect-blog-mcp) for the tool-annotation and fail-closed patterns; [tats-u/markdown-cjk-friendly](https://github.com/tats-u/markdown-cjk-friendly) (MIT) for the idea behind emphasis next to CJK text (no code copied).
 - Changelog: see the [Korean README](https://github.com/jangsejong/tistory-mcp/blob/main/README.md#changelog).

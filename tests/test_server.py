@@ -252,3 +252,145 @@ def test_debug_log_level_keeps_httpcore_quiet(monkeypatch):
     finally:
         for lg, level in zip(loggers, before, strict=True):
             lg.setLevel(level)
+
+
+# ── body lost in conversion ──────────────────────────────────────────────────
+class _RecordingClient:
+    """Stands in for TistoryClient: records calls, never touches the network."""
+
+    host = "example.tistory.com"
+    cookie_header = "TSSESSION=v"
+
+    def __init__(self, autosave=None, autosave_error=None):
+        self.calls: list[tuple] = []
+        self._autosave = autosave
+        self._autosave_error = autosave_error
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def find_post(self, pid):
+        return {"id": pid, "title": "공개 글", "visibility": "PUBLIC", "categoryId": 0}
+
+    def publish_post(self, body):
+        self.calls.append(("publish", body))
+        return {"entry_url": "https://example.tistory.com/1", "post_id": "1"}
+
+    def update_post(self, pid, body):
+        self.calls.append(("update", body))
+        return {"entry_url": "https://example.tistory.com/1", "post_id": pid}
+
+    def get_autosave(self):
+        self.calls.append(("get_autosave",))
+        if self._autosave_error:
+            raise self._autosave_error
+        return self._autosave
+
+    def save_autosave(self, **kw):
+        self.calls.append(("save_autosave", kw))
+
+
+@pytest.fixture
+def fake_client(monkeypatch):
+    def install(**kw):
+        client = _RecordingClient(**kw)
+        monkeypatch.setattr(srv, "_client", lambda blog_url: client)
+        return client
+
+    return install
+
+
+STRIPPED_TO_NOTHING = [
+    ("<script>x()</script>", "html"),
+    ("<!-- 본문 -->", "html"),
+    ('<svg width="1"><text>a</text></svg>', "html"),
+    ("<p>&nbsp;</p>", "html"),
+    ("[a]: https://example.com", "markdown"),
+]
+
+
+@pytest.mark.parametrize(("content", "fmt"), STRIPPED_TO_NOTHING)
+def test_update_refuses_body_that_sanitizes_to_nothing(fake_client, content, fmt):
+    from tistory_mcp.config import settings
+
+    client = fake_client()
+    with pytest.raises(ToolError, match="남는 내용이 없어"):
+        srv.tistory_update_post("example.tistory.com", "1", content, content_format=fmt, tags=[])
+    assert client.calls == []  # a public post is not overwritten with an empty body
+    assert not settings().ratelimit_path.exists()
+
+
+@pytest.mark.parametrize(("content", "fmt"), [*STRIPPED_TO_NOTHING, ("", "markdown")])
+def test_publish_refuses_empty_result(fake_client, content, fmt):
+    client = fake_client()
+    with pytest.raises(ToolError, match="남는 내용이 없어|비어"):
+        srv.tistory_publish_post("example.tistory.com", "t", content, content_format=fmt)
+    assert client.calls == []
+
+
+def test_publish_refuses_body_cut_off_by_unclosed_tag(fake_client):
+    client = fake_client()
+    with pytest.raises(ToolError, match="닫히지 않은 <script>"):
+        srv.tistory_publish_post(
+            "example.tistory.com", "t", "HTML 의 <script> 태그는 위험하다.\n\n## 다음 절\n\n본문"
+        )
+    assert client.calls == []
+
+
+def test_image_only_body_is_not_blank(fake_client):
+    sub = (
+        "[##_Image|kage@KEY1/abc/KEY2/img.png?credential=c&amp;expires=1&amp;signature=s"
+        '|CDM|1.3|{"originWidth":300,"originHeight":366,"style":"alignCenter"}_##]'
+    )
+    client = fake_client()
+    srv.tistory_publish_post("example.tistory.com", "t", sub)
+    assert client.calls[0][0] == "publish" and sub in client.calls[0][1]["content"]
+
+
+# ── autosave slot is shared with the editor ──────────────────────────────────
+def test_save_draft_refuses_to_overwrite_existing_autosave(fake_client):
+    client = fake_client(autosave={"title": "쓰던 글", "content": "<p>긴 글</p>"})
+    with pytest.raises(ToolError, match="overwrite=true") as ei:
+        srv.tistory_save_draft("example.tistory.com", "새 초안", "본문")
+    assert "쓰던 글" in str(ei.value)
+    assert [c[0] for c in client.calls] == ["get_autosave"]
+
+
+def test_save_draft_overwrites_only_when_asked(fake_client):
+    client = fake_client(autosave={"title": "쓰던 글", "content": "<p>긴 글</p>"})
+    out = srv.tistory_save_draft("example.tistory.com", "새 초안", "본문", overwrite=True)
+    assert out["saved"] is True
+    assert [c[0] for c in client.calls] == ["save_autosave"]
+
+
+@pytest.mark.parametrize(
+    "slot", [None, {"title": "", "content": ""}, {"title": " ", "content": "<p>&nbsp;</p>"}]
+)
+def test_save_draft_writes_into_empty_slot(fake_client, slot):
+    client = fake_client(autosave=slot)
+    assert srv.tistory_save_draft("example.tistory.com", "새 초안", "본문")["saved"] is True
+    assert [c[0] for c in client.calls] == ["get_autosave", "save_autosave"]
+
+
+def test_save_draft_does_not_save_when_slot_cannot_be_read(fake_client):
+    from tistory_mcp.client import TistoryApiError
+
+    client = fake_client(autosave_error=TistoryApiError("HTTP 500"))
+    with pytest.raises(ToolError):
+        srv.tistory_save_draft("example.tistory.com", "새 초안", "본문")
+    assert [c[0] for c in client.calls] == ["get_autosave"]
+
+
+def test_save_draft_blank_result_refused_but_empty_input_clears_slot(fake_client):
+    client = fake_client()
+    with pytest.raises(ToolError, match="남는 내용이 없어"):
+        srv.tistory_save_draft("example.tistory.com", "t", "<script>x()</script>")
+    assert client.calls == []
+    srv.tistory_save_draft("example.tistory.com", "", "", overwrite=True)  # 슬롯 비우기
+    assert client.calls[-1] == (
+        "save_autosave",
+        {"title": "", "content": "", "tags": "", "category_id": 0, "attachments": None},
+    )

@@ -37,7 +37,7 @@ from .client import (
 )
 from .config import InvalidHostError, normalize_host, settings, validate_cdp_url
 from .images import image_dimensions
-from .markdown import render_content
+from .markdown import is_blank_html, render_content
 from .public import fetch_public_post, fetch_rss
 from .ratelimit import RateLimiter, RateLimitError
 from .session import SessionStore, SessionStoreError, cookie_header, earliest_expiry
@@ -381,6 +381,23 @@ def tistory_fetch_public_posts(
 
 
 # ── write ────────────────────────────────────────────────────────────────────
+def _blank_body_message(content: str) -> str:
+    if not content.strip():
+        return "content 가 비어 있습니다. 빈 글은 보내지 않습니다"
+    return (
+        "변환·정화 뒤 본문에 남는 내용이 없어 보내지 않았습니다. 스크립트·주석이나 "
+        "지원하지 않는 태그(svg 등)만 있으면 모두 제거됩니다. 본문을 고쳐 다시 호출하세요"
+    )
+
+
+def _autosave_in_use(entry: dict[str, Any] | None) -> bool:
+    if not entry:
+        return False
+    return bool(str(entry.get("title") or "").strip()) or not is_blank_html(
+        str(entry.get("content") or "")
+    )
+
+
 def _prepare_body(
     *,
     title: str,
@@ -406,6 +423,8 @@ def _prepare_body(
         html = render_content(content, content_format)
     except ValueError as exc:
         raise ToolError(str(exc)) from exc
+    if is_blank_html(html):
+        raise ToolError(_blank_body_message(content))
     return {
         "title": title,
         "content": html,
@@ -672,16 +691,36 @@ def tistory_save_draft(
     attachments: Annotated[
         list[str] | None, Field(description="attachment_ref of images used in content")
     ] = None,
+    overwrite: Annotated[
+        bool,
+        Field(
+            description="Replace what is already in the autosave slot. Set true only after "
+            "the user agreed — the old draft cannot be recovered"
+        ),
+    ] = False,
 ) -> dict[str, Any]:
     """Write a draft into the editor's single autosave slot. No post is created.
 
     The next time the user opens the editor it offers to restore this draft. There is only one
-    slot, so saving again overwrites the previous draft. For several reviewable drafts, publish
-    with visibility='private' instead.
+    slot, shared with what the user was writing in the editor: if it already holds a draft the
+    call is refused unless overwrite=true (ask the user first). For several reviewable drafts,
+    publish with visibility='private' instead.
     """
     try:
         html = render_content(content, content_format)
+        if content.strip() and is_blank_html(html):
+            raise ToolError(_blank_body_message(content))
         with _client(blog_url) as c:
+            if not overwrite:
+                existing = c.get_autosave()
+                if _autosave_in_use(existing):
+                    old_title = str((existing or {}).get("title") or "").strip()[:60]
+                    raise ToolError(
+                        f"자동저장 슬롯에 이미 글이 있습니다(제목: {old_title or '없음'!r}). "
+                        "저장하면 그 글은 사라지고 되돌릴 수 없습니다. 사용자에게 덮어써도 "
+                        "되는지 확인한 뒤 overwrite=true 로 다시 호출하세요. 두 글을 모두 "
+                        "남기려면 tistory_publish_post(visibility='private') 를 쓰세요"
+                    )
             c.save_autosave(
                 title=title,
                 content=html,
@@ -691,7 +730,7 @@ def tistory_save_draft(
             )
     except Exception as exc:
         raise _translate(exc) from exc
-    return {"saved": True, "slot": "autosave", "note": "단일 슬롯 — 다음 저장 시 덮어씀"}
+    return {"saved": True, "slot": "autosave", "note": "단일 슬롯 — 다시 저장하려면 overwrite=true"}
 
 
 # ── CLI ──────────────────────────────────────────────────────────────────────

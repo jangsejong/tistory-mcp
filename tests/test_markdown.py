@@ -1,7 +1,9 @@
+import unicodedata
+
 import pytest
 
 from tistory_mcp.client import IMAGE_STYLES, build_attachment_ref, build_image_substitution
-from tistory_mcp.markdown import render_content
+from tistory_mcp.markdown import UnclosedTagError, is_blank_html, render_content
 
 SUB = (
     "[##_Image|kage@KEY1/abc/KEY2/img.png?credential=c&amp;expires=1&amp;signature=s"
@@ -29,7 +31,10 @@ def test_markdown_gets_editor_style_attributes():
     assert '<blockquote data-ke-style="style1">' in html
     assert '<hr data-ke-style="style1">' in html
     assert '<ul data-ke-list-type="disc">' in html and '<ol data-ke-list-type="decimal">' in html
-    assert '<table style="width:100%" data-ke-align="alignLeft">' in html
+    assert (
+        '<table style="border-collapse:collapse;width:100%" border="1" data-ke-align="alignLeft">'
+        in html
+    )
     assert "<p>" not in html and "<hr>" not in html
 
 
@@ -148,3 +153,107 @@ def test_code_block_containing_substitution_is_rejected_not_leaked():
     md = f"```\n{BAD_SUBS[0]}\n```\n"
     with pytest.raises(ValueError):
         render_content(md, "markdown")
+
+
+# ── CJK-friendly emphasis ────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("md", "expected"),
+    [
+        ('핵심은 **"방법"**라는 점', '핵심은 <strong>"방법"</strong>라는 점'),
+        ("성장률 **50%**가 목표", "성장률 <strong>50%</strong>가 목표"),
+        ("이것은**(중요)**합니다", "이것은<strong>(중요)</strong>합니다"),
+        ("**[링크](https://example.com)**를 보라", "<strong><a"),
+        ("~~(예전 값)~~은 지웠다", "<s>(예전 값)</s>은 지웠다"),
+        ("**`code`**를 쓴다", "<strong><code>code</code></strong>를 쓴다"),
+        ("漢字**「強調」**です", "漢字<strong>「強調」</strong>です"),
+        (  # decomposed Hangul (macOS file names, some editors)
+            unicodedata.normalize("NFD", "이것은**(중요)**합니다"),
+            unicodedata.normalize("NFD", "이것은<strong>(중요)</strong>합니다"),
+        ),
+    ],
+)
+def test_bold_next_to_punctuation_and_cjk(md, expected):
+    html = render_content(md, "markdown")
+    assert expected in html
+    assert "**" not in html and "~~" not in html
+
+
+def test_bold_fix_reaches_tables_headings_and_lists():
+    md = '## **"제목"**이다\n\n- **"항목"**은\n\n| a |\n|---|\n| **"칸"**을 |\n'
+    html = render_content(md, "markdown")
+    assert html.count("<strong>") == 3 and "**" not in html
+
+
+@pytest.mark.parametrize(
+    "md",
+    [
+        "단가*(수량+여유)*할인율",  # single * stays a multiplication sign
+        "2 ** 3 은 8",
+        "a ** b ** c",
+        "**열기만 하고 닫지 않음",
+        "```python\nf(**kw)\n```",
+        "`f(**kw)` 와 `g(**kw2)`",
+        "[글](https://example.com/a**b**c)",
+        "별표 \\*\\*그대로\\*\\*",
+        # drawn-out endings and footnote marks are not markup
+        "감사합니다~~! 다음에 또 만나요~~!",
+        "수고하셨습니다~~. 감사합니다~~.",
+        "좋아요~~^^ 그럼 다음 글에서 봐요~~^^",
+        "네~~~. 알겠습니다~~~.",
+        "(안녕~~) 하고 (잘가~~) 했다",
+        "첫 줄 끝~~!\n둘째 줄 끝~~!\n셋째 줄",
+        "3. 확인~~! 끝~~!",
+        "안녕~~! 잘가~~",
+        "그럼 이만~~(끝) 정말 이만~~(진짜 끝)",
+        '"안녕~~" 하고 "잘가~~" 했다',
+        "요금은 월 9,900원**입니다. (**부가세 별도)",
+        "결과**: 성공, 원인**: 없음",
+        "배송비 무료**, 반품 무료** (**일부 지역 제외)",
+    ],
+)
+def test_bold_fix_does_not_invent_emphasis(md):
+    html = render_content(md, "markdown")
+    assert "<strong>" not in html and "<em>" not in html and "<s>" not in html
+
+
+def test_latin_emphasis_rules_unchanged():
+    # No CJK letter next to the run → plain CommonMark behaviour.
+    assert "<strong>" not in render_content('a**"b"**c', "markdown")
+    assert "<strong>bold</strong>" in render_content("a **bold** c", "markdown")
+    assert "<em>it</em>" in render_content("한글 *it* 한글", "markdown")
+
+
+# ── content swallowed by unclosed tags ───────────────────────────────────────
+@pytest.mark.parametrize("fmt", ["markdown", "html"])
+@pytest.mark.parametrize(
+    "src",
+    [
+        "HTML 의 <script> 태그는 위험하다.\n\n다음 절 본문",
+        "<style> 태그 설명\n\n본문",
+        "앞 문단\n\n<!-- 메모\n\n뒤 본문",
+        '<p>앞</p><iframe src="https://youtu.be/x"/><p>뒤</p>',
+        "<p>앞</p><TEXTAREA> 뒤",
+        "<p>앞</p><title> 뒤",
+    ],
+)
+def test_unclosed_raw_text_is_rejected_instead_of_losing_the_rest(src, fmt):
+    with pytest.raises(UnclosedTagError, match="닫히지 않은"):
+        render_content(src, fmt)
+
+
+def test_closed_or_quoted_tags_still_pass():
+    md = (
+        "`<script>` 는 코드로 쓴다\n\n```html\n<script>\n<!--\n```\n\n"
+        "<!-- 닫힌 주석 --> 끝 <script>x()</script> <!--> <scripted>\n\n뒤 본문"
+    )
+    html = render_content(md, "markdown")
+    assert "뒤 본문" in html and "&lt;script&gt;" in html and "x()" not in html
+    src = '<p>a</p><iframe src="https://youtu.be/x"></iframe><p>b</p>'
+    assert render_content(src, "html") == src
+
+
+def test_is_blank_html():
+    for blank in ("", "  \n", "<p></p>", '<p data-ke-size="size16">&nbsp;</p>', "<!-- x -->"):
+        assert is_blank_html(blank)
+    for shown in ("<p>글</p>", '<img src="https://example.com/a.png">', SUB, "0"):
+        assert not is_blank_html(shown)

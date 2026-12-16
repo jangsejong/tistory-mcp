@@ -338,10 +338,14 @@ class TistoryClient:
     def get_autosave(self) -> dict[str, Any] | None:
         """The autosave slot entry (response: ``{"autosavedEntry": {...} | null}``), or None."""
         data = self._json("GET", "/manage/autosave")
-        if not isinstance(data, dict):
-            return None
-        entry = data.get("autosavedEntry", data)
-        return entry if isinstance(entry, dict) and entry else None
+        entry = data.get("autosavedEntry") if isinstance(data, dict) else None
+        # Callers decide from this whether a draft would be overwritten, so an answer in any
+        # other shape must not read as "the slot is empty".
+        if not isinstance(data, dict) or "autosavedEntry" not in data:
+            raise TistoryApiError("자동저장 슬롯 응답 형식이 예상과 달라 상태를 알 수 없습니다")
+        if entry is not None and not isinstance(entry, dict):
+            raise TistoryApiError("자동저장 슬롯 응답 형식이 예상과 달라 상태를 알 수 없습니다")
+        return entry or None
 
     def save_autosave(
         self,

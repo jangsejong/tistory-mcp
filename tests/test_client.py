@@ -265,3 +265,13 @@ def test_get_autosave_unwraps_entry():
         assert c.get_autosave()["title"] == "t"
     with _client(lambda req: httpx.Response(200, json={"autosavedEntry": None})) as c:
         assert c.get_autosave() is None
+
+
+@pytest.mark.parametrize(
+    "payload", [{}, [], None, {"error": "x"}, {"autosavedEntry": "x"}, {"data": {"title": "t"}}]
+)
+def test_get_autosave_unknown_shape_is_not_an_empty_slot(payload):
+    # tistory_save_draft overwrites only when this says the slot is empty.
+    with _client(lambda req: httpx.Response(200, json=payload)) as c:
+        with pytest.raises(TistoryApiError, match="자동저장 슬롯"):
+            c.get_autosave()

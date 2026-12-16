@@ -3,7 +3,7 @@
   "name": "io.github.jangsejong/tistory-mcp",
   "title": "Tistory MCP (Unofficial)",
   "description": "Unofficial Tistory (티스토리) MCP server: publish (private by default), edit, drafts, images.",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "websiteUrl": "https://github.com/jangsejong/tistory-mcp",
   "repository": {
     "url": "https://github.com/jangsejong/tistory-mcp",
@@ -14,7 +14,7 @@
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "tistory-mcp",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

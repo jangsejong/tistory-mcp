@@ -11,12 +11,17 @@ sanitized as written.
 
 from __future__ import annotations
 
+import html as html_lib
 import logging
 import re
 import secrets
+import unicodedata
+from collections.abc import Callable
 
 import nh3
 from markdown_it import MarkdownIt
+from markdown_it.common.utils import isMdAsciiPunct, isPunctChar
+from markdown_it.rules_inline import StateInline, emphasis, strikethrough
 
 from .client import IMAGE_STYLES
 
@@ -59,7 +64,7 @@ ALLOWED_ATTRIBUTES: dict[str, set[str]] = {
     "blockquote": {"class", "cite"},
     "pre": {"class"},
     "code": {"class"},
-    "table": {"class", "style"},
+    "table": {"class", "style", "border"},
     "th": {"colspan", "rowspan", "scope", "style"},
     "td": {"colspan", "rowspan", "style"},
     "col": {"span", "style"},
@@ -71,11 +76,84 @@ ALLOWED_ATTRIBUTES: dict[str, set[str]] = {
 ALLOWED_STYLE_PROPERTIES: set[str] = {
     "color", "background-color", "text-align", "font-weight", "font-size", "font-style",
     "text-decoration", "width", "height", "max-width", "list-style-type", "border",
-    "padding", "margin",
+    "border-collapse", "padding", "margin",
 }  # fmt: skip
 URL_SCHEMES: set[str] = {"http", "https", "mailto", "tel"}
 
+# Elements whose content the HTML parser reads as raw text (or drops). An unclosed one swallows
+# everything after it: nh3 then removes the rest of the post or leaves it as escaped source.
+_RAW_TEXT_TAGS = (
+    "script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript",
+    "plaintext", "template",
+)  # fmt: skip
+_RAW_TEXT_OR_COMMENT_RE = re.compile(
+    r"<!--|<(" + "|".join(_RAW_TEXT_TAGS) + r")(?=[\s/>])", re.IGNORECASE
+)
+_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+_TAG_RE = re.compile(r"<[^>]*>")
+# Content that shows something even without text.
+_MEDIA_RE = re.compile(r"<(?:img|iframe|picture|source)\b|\[##_Image\|", re.IGNORECASE)
+
+
+def _is_cjk(ch: str) -> bool:
+    """Hangul, Han, kana (and their full/half-width forms) — letters only, not symbols."""
+    if "\u1100" <= ch <= "\u11ff":  # conjoining jamo: partly East Asian Width "N"
+        return True
+    return unicodedata.east_asian_width(ch) in "WFH" and unicodedata.category(ch)[0] in "LM"
+
+
+def _is_punct(ch: str) -> bool:
+    return isMdAsciiPunct(ord(ch)) or isPunctChar(ch)
+
+
+def _is_opening_punct(ch: str) -> bool:
+    return unicodedata.category(ch) in ("Ps", "Pi")
+
+
+def _cjk_friendly(
+    rule: Callable[[StateInline, bool], bool],
+) -> Callable[[StateInline, bool], bool]:
+    """Let ``**`` / ``~~`` runs open or close next to CJK text.
+
+    CommonMark decides whether a delimiter run can open or close from the characters around
+    it, assuming words are separated by spaces. Korean attaches particles directly, so the
+    closing run in ``**"방법"**라는`` (punctuation before, a letter after) cannot close and
+    the asterisks stay in the post. Following the idea of the markdown-cjk-friendly spec, a
+    CJK letter on the far side of a punctuation character is treated like whitespace —
+    deliberately narrower than that spec, so that ordinary prose keeps its literal marks:
+
+    - only runs of two or more markers (a single ``*`` between CJK text and a bracket is
+      far more often a multiplication sign);
+    - a run may additionally *close* after punctuation that is not an opening bracket;
+    - a ``**`` run may additionally *open* only before an opening bracket or a quote.
+      ``~~`` never gets that: "감사합니다~~! 또 만나요~~!" is a drawn-out ending, not a
+      strikethrough.
+    """
+
+    def tokenize(state: StateInline, silent: bool) -> bool:
+        start = state.pos
+        known = len(state.delimiters)
+        if not rule(state, silent):
+            return False
+        if state.src[start] not in "*~" or state.pos - start < 2:
+            return True
+        last = state.src[start - 1] if start > 0 else " "
+        nxt = state.src[state.pos] if state.pos < state.posMax else " "
+        can_open = (
+            state.src[start] == "*" and _is_cjk(last) and (_is_opening_punct(nxt) or nxt in "\"'`")
+        )
+        can_close = _is_punct(last) and _is_cjk(nxt) and not _is_opening_punct(last)
+        for delim in state.delimiters[known:]:
+            delim.open = delim.open or can_open
+            delim.close = delim.close or can_close
+        return True
+
+    return tokenize
+
+
 _md = MarkdownIt("commonmark", {"breaks": True, "html": True}).enable(["table", "strikethrough"])
+_md.inline.ruler.at("emphasis", _cjk_friendly(emphasis.tokenize))
+_md.inline.ruler.at("strikethrough", _cjk_friendly(strikethrough.tokenize))
 
 # Attributes the Tistory editor puts on its own output. The blog's content.css keys its
 # rules for dividers, quotes, lists and headings on these selectors, so markdown-rendered
@@ -88,7 +166,11 @@ _EDITOR_STYLE = (
     ("<h3>", '<h3 data-ke-size="size23">'),
     ("<h4>", '<h4 data-ke-size="size20">'),
     ("<blockquote>", '<blockquote data-ke-style="style1">'),
-    ("<table>", '<table style="width:100%" data-ke-align="alignLeft">'),
+    # The editor writes tables with border="1"; skins colour that border but do not add one.
+    (
+        "<table>",
+        '<table style="border-collapse:collapse;width:100%" border="1" data-ke-align="alignLeft">',
+    ),
 )
 _HR_RE = re.compile(r"<hr\s*/?>")
 _LIST_TAG_RE = re.compile(r"<(/?)(ul|ol)\b([^>]*)>")
@@ -100,6 +182,51 @@ _UL_KINDS = ("disc", "circle", "square")
 
 class InvalidImageSubstitutionError(ValueError):
     """An image substitution does not match the shape produced by tistory_upload_image."""
+
+
+class UnclosedTagError(ValueError):
+    """A raw-text element or comment is never closed, so the rest of the body would be lost."""
+
+
+def check_unclosed_raw_text(html: str) -> None:
+    """Reject HTML in which an unclosed raw-text element or comment swallows what follows.
+
+    Typical cause: a markdown post that mentions a tag name without backticks
+    ("the <script> tag ..."). Closed elements are left to the sanitizer as before.
+    """
+    pos = 0
+    while m := _RAW_TEXT_OR_COMMENT_RE.search(html, pos):
+        name = (m.group(1) or "").lower()
+        if not name:  # comment
+            if html.startswith((">", "->"), m.end()):  # "<!-->" / "<!--->" close at once
+                pos = m.end() + 1
+                continue
+            end = html.find("-->", m.end())
+            if end < 0:
+                raise UnclosedTagError(
+                    "닫히지 않은 HTML 주석(<!--)이 있어 그 뒤 본문이 모두 사라집니다. "
+                    "--> 로 닫거나, 글자로 보이려면 &lt;!-- 로 쓰세요"
+                    "(마크다운이면 백틱으로 감싸도 됩니다)."
+                )
+            pos = end + 3
+            continue
+        close = None
+        if name != "plaintext":  # nothing closes <plaintext>
+            close = re.compile(rf"</{name}(?=[\s/>])", re.IGNORECASE).search(html, m.end())
+        if close is None:
+            raise UnclosedTagError(
+                f"닫히지 않은 <{name}> 태그가 있어 그 뒤 본문이 사라지거나 깨집니다. "
+                f"태그 이름을 글자로 보이려면 &lt;{name}&gt; 로 쓰고(마크다운이면 "
+                f"백틱으로 감싼 `<{name}>` 도 됩니다), 실제 태그라면 </{name}> 로 닫으세요."
+            )
+        pos = close.end()
+
+
+def is_blank_html(html: str) -> bool:
+    """True when the HTML would show nothing: no text and no image/embed."""
+    if _MEDIA_RE.search(html):
+        return False
+    return not html_lib.unescape(_TAG_RE.sub("", _COMMENT_RE.sub("", html))).strip()
 
 
 def _placeholder(nonce: str, i: int) -> str:
@@ -172,11 +299,14 @@ def apply_editor_style(html: str) -> str:
 
 def markdown_to_html(markdown: str) -> str:
     text, nonce, subs = _protect(markdown)
-    return _restore(sanitize_html(apply_editor_style(_md.render(text))), nonce, subs)
+    rendered = apply_editor_style(_md.render(text))
+    check_unclosed_raw_text(rendered)
+    return _restore(sanitize_html(rendered), nonce, subs)
 
 
 def sanitize_content_html(html: str) -> str:
     text, nonce, subs = _protect(html)
+    check_unclosed_raw_text(text)
     return _restore(sanitize_html(text), nonce, subs)
 
 

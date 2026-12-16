@@ -118,7 +118,7 @@ MCP 클라이언트 ⇄ stdio(JSON-RPC) ⇄ server.py
 | `tistory_update_post` | write | 글 수정(full body) |
 | `tistory_delete_post` | destructive | 삭제, `confirm=true` 필수 |
 | `tistory_upload_image` | write | 이미지 업로드 → `substitution` + `attachment_ref` |
-| `tistory_save_draft` | write | 에디터 자동저장 슬롯(1개)에 초안 저장 |
+| `tistory_save_draft` | write | 에디터 자동저장 슬롯(1개)에 초안 저장(글이 있으면 `overwrite=true` 필요) |
 
 ## 3. 설계 결정
 
@@ -150,9 +150,12 @@ MCP 클라이언트 ⇄ stdio(JSON-RPC) ⇄ server.py
 
 - 에디터의 자동저장(`GET/POST /manage/autosave`)은 **단일 슬롯**이다. 관리 화면의
   "임시저장 N개"는 별개의 슬롯인데 그 엔드포인트는 실측되지 않았다.
-- `tistory_save_draft` 는 자동저장 슬롯만 쓴다(다음 저장이 덮어쓴다). 검토 가능한 초안을
-  여러 개 두려면 `visibility='private'` 로 발행하고 `tistory_update_post` 로 공개 전환하는
-  것이 정답이다.
+- `tistory_save_draft` 는 자동저장 슬롯만 쓴다. 이 슬롯은 사용자가 에디터에서 쓰던 글이
+  자동저장되는 곳이기도 하다. 그래서 저장 전에 슬롯을 읽어, 제목이나 본문이 있으면
+  거부하고 `overwrite=true` 일 때만 덮어쓴다. 슬롯을 읽지 못하거나 응답이
+  `{autosavedEntry: …}` 모양이 아니면 저장하지 않는다.
+  검토 가능한 초안을 여러 개 두려면 `visibility='private'` 로 발행하고
+  `tistory_update_post` 로 공개 전환하는 것이 정답이다.
 - 요청 본문의 `published` 는 초안 토글이 아니다(§5).
 
 ### 3.4 안전 게이트
@@ -164,7 +167,9 @@ MCP 클라이언트 ⇄ stdio(JSON-RPC) ⇄ server.py
 | rate limit | 발행·수정 합산 최소 60초 간격, 일 20건 (`TISTORY_MCP_MIN_INTERVAL_SEC`, `TISTORY_MCP_DAILY_CAP`), 파일 영속 | 대량 발행은 저품질 블로그 판정·계정 제재 위험 — 사용자 보호 장치 |
 | 호스트 allowlist | `*.tistory.com` 만 허용, `TISTORY_MCP_ALLOW_ANY_HOST=1` 로 해제 | SSRF·오발행 방지 |
 | CDP loopback | `cdp_url` 은 `localhost`/`127.0.0.1`/`::1` 만, `TISTORY_MCP_ALLOW_REMOTE_CDP=1` 로 해제 | 원격 브라우저에 로그인 쿠키가 남지 않게 |
-| 빈 본문 거부 | `tistory_update_post` 는 `content` 필수 | PUT 이 full body 라 빈 본문이면 글이 지워짐 |
+| 빈 본문 거부 | 발행·수정은 **변환·정화한 결과**에 글자도 이미지·임베드도 없으면 거부. 초안은 입력이 있었는데 결과가 빈 경우만 거부(빈 입력은 슬롯 비우기) | PUT 이 full body 라 빈 본문이면 글이 지워짐. 정화가 본문을 모두 지우는 입력(`<script>`·주석·svg 뿐인 본문)이 있다 |
+| 잘리는 본문 거부 | 닫히지 않은 `script`·`style`·`iframe`·`textarea`·`title` 등과 주석이 있으면 거부. 속성값 안에 든 태그 이름도 걸린다(`&lt;` 로 쓰면 통과) | HTML 파서가 그 뒤 전부를 태그 안 글자로 읽어 정화 때 사라지거나 깨짐. 마크다운에 태그 이름을 백틱 없이 쓰면 생긴다 |
+| 초안 덮어쓰기 확인 | 자동저장 슬롯에 글이 있으면 `overwrite=true` 필수 | 슬롯이 하나라 사용자가 쓰던 글이 사라지고 되돌릴 수 없음 |
 | 태그 보존 | 수정 시 `tags` 미지정이면 글 페이지의 `a[rel=tag]` 에서 읽어 보존, 못 읽으면 거부 | full body PUT 에서 태그 유실 방지 |
 | 이미지 입력 검증 | 확장자 png/jpg/jpeg/gif/webp, 20MB 상한 | 임의 파일 업로드 방지 |
 | rate limit 소비 시점 | 세션·호스트 검사를 통과한 뒤, 요청 직전에 기록 | 세션 없음 같은 실패 호출이 60초 슬롯을 소비하지 않게 |
@@ -185,6 +190,20 @@ HTML 경로:     치환자 보호 → nh3 sanitize → 치환자 복원
   변환 결과를 `html` 형식으로 다시 보내도 변화가 없다(no-op). 속성 부여는 마크다운 경로에서만
   하고, html 경로는 쓴 그대로 sanitize 한다. 글머리표는 ul·ol 을 함께 센 깊이로
   disc → circle → square 를 준다.
+- **표**는 에디터가 쓰는 것과 같은 `border="1"` 과 `border-collapse:collapse` 를 붙인다.
+  `content.css` 는 테두리 색만 정하고 선 자체는 만들지 않아, 속성이 없으면 선이 없다.
+- **한글 옆 굵게·취소선.** CommonMark 는 기호 앞뒤 글자로 열림·닫힘을 정하는데 띄어쓰기를
+  전제로 한다. 한국어는 조사가 바로 붙어 `**"방법"**라는` 의 닫는 기호(앞은 문장부호, 뒤는
+  글자)가 닫히지 못하고 별표가 남는다. markdown-it 의 emphasis·strikethrough 규칙을 감싸,
+  문장부호 건너편이 한글·한자·가나 글자이면 공백처럼 본다(markdown-cjk-friendly 규격의
+  생각). 평범한 문장의 기호가 서식으로 바뀌지 않게 그 규격보다 좁게 적용한다.
+  - **기호가 2개 이상일 때만.** `*` 하나는 `단가*(수량)*할인` 같은 곱셈 표기다.
+  - 닫는 쪽: 앞이 여는 괄호가 아닌 문장부호이고 뒤가 글자일 때(`**50%**가`).
+  - 여는 쪽: `**` 만, 앞이 글자이고 뒤가 여는 괄호·따옴표·백틱일 때(`이것은**(중요)**`).
+    `~~` 는 여는 쪽을 넓히지 않는다. `감사합니다~~! 또 만나요~~!` 는 말끝 물결표다.
+  - 알려진 한계: `김**(30)과 이**(40)이` 처럼 짝이 아닌 `한글**(` 가 한 문단에 두 번
+    나오면 굵게로 묶인다. `\*\*` 로 쓰면 피한다.
+  - 정규식 후처리는 링크 주소와 코드 안의 별표를 깨뜨려 쓰지 않는다.
 - **이미지 치환자** `[##_Image|kage@…|CDM|1.3|{json}_##]` 는 nh3 를 그대로 통과하면 깨지므로
   보호가 필요하다. 보호는 **`tistory_upload_image` 가 돌려주는 형태와 정확히 일치할 때만**
   한다: 호출마다 새로 만드는 nonce 가 든 placeholder(`TISTORYIMG<nonce>N<i>X`)로 바꿨다가
