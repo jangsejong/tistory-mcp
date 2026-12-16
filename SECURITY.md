@@ -75,9 +75,16 @@ GitHub 비공개 취약점 신고(Private Vulnerability Reporting)를 이용해 
   **모든 쿠키를 메모리로 읽은 뒤** 블로그 것만 남깁니다. 평소 쓰는
   프로필이 아니라 **전용 `--user-data-dir` 프로필**로 브라우저를 띄우는 것을
   권장합니다. CDP 주소는 기본적으로 loopback 만 허용합니다.
-- **보내는 곳**: 네트워크 상대는 사용자의 티스토리 블로그(및 로그인 시
-  카카오 로그인 페이지)뿐입니다. 텔레메트리·사용 통계·외부 서버 전송은
-  없습니다.
+- **보내는 곳**: 이 서버가 직접 통신하는 상대는 사용자의 티스토리 블로그와
+  RSS 조회 대상 블로그(및 로그인 시 카카오 로그인 페이지)뿐입니다.
+  텔레메트리·사용 통계·외부 서버 전송은 없습니다.
+- **AI 서비스로 가는 것**: 도구가 주고받는 글 제목·본문은 비공개 글이라도
+  사용 중인 MCP 클라이언트와 그 모델 제공사로 전달되고 대화 기록에 남을 수
+  있습니다. 쿠키 값은 도구 응답에 넣지 않습니다.
+- **로그**: stderr 로만 내며 파일로 저장하지 않습니다(클라이언트가 stderr 를
+  파일로 남길 수는 있습니다). 쿠키 값은 로그에 남기지 않습니다. 응답 헤더를
+  그대로 찍는 하위 라이브러리(`httpcore`)의 상세 로그는 로그 레벨과 무관하게
+  막아 둡니다.
 - **발행 본문**: 마크다운 → HTML 변환 뒤 nh3 로 정화합니다. 이미지 치환자는
   `tistory_upload_image` 결과와 정확히 일치해야 통과합니다.
 - **기본 안전장치**: 비공개 발행 기본, 삭제는 `confirm=true` 필요, 발행·수정
@@ -109,7 +116,11 @@ GitHub 비공개 취약점 신고(Private Vulnerability Reporting)를 이용해 
   that blog, not on the Kakao account; Kakao cookies are not stored. CDP mode
   reads all cookies of the attached browser into memory and keeps only the
   blog's, so run that browser with a dedicated `--user-data-dir` profile. No
-  telemetry; the only network peer is the user's own Tistory blog.
+  telemetry; the server itself talks only to the user's own Tistory blog, blogs
+  queried via RSS, and the Kakao login page during login.
+- **AI service**: post titles and bodies passed through the tools, private
+  posts included, go to the MCP client in use and its model provider. Cookie
+  values are never included in tool responses.
 - **Disallowed use**: bulk/spam posting, SEO abuse, blogs you do not own.
   Unofficial project, not affiliated with Kakao or Tistory; the internal API
   may change at any time.

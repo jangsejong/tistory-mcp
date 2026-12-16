@@ -705,6 +705,8 @@ def _setup_logging() -> None:
     logging.getLogger("httpx").setLevel(
         min(level, logging.DEBUG) if level <= logging.DEBUG else logging.WARNING
     )
+    # httpcore logs raw response headers (Set-Cookie included) at DEBUG; never let that through.
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 
 def _run_server() -> None:

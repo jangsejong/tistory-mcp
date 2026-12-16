@@ -119,7 +119,13 @@ CLI: `tistory-mcp` (no arguments) runs the stdio server; `tistory-mcp --version`
 
 ## Security
 
-The saved cookies are your blog's admin credentials. Never attach cookies, session JSON or HAR files to issues. Report vulnerabilities as described in [SECURITY.md](https://github.com/jangsejong/tistory-mcp/blob/main/SECURITY.md).
+The saved cookies are your blog's admin credentials. Never attach cookies, session JSON or HAR files to issues.
+
+**Your post content goes to your AI service.** Titles and bodies passed through the tools, private posts included, are sent to the MCP client you use and its model provider, and may stay in the chat history. Check that service's retention and training settings. Cookie values are never included in tool responses.
+
+There is no central server, so neither cookies nor posts are collected by the developer. Modified forks are outside our control: install the official PyPI package (`uvx tistory-mcp`) or use this repository.
+
+Report vulnerabilities as described in [SECURITY.md](https://github.com/jangsejong/tistory-mcp/blob/main/SECURITY.md).
 
 ## Contributing, license, credits
 

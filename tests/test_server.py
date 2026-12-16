@@ -1,4 +1,5 @@
 import json
+import logging
 
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
@@ -233,3 +234,21 @@ def test_cli_status_and_logout_without_session(capsys):
     with pytest.raises(SystemExit) as ei:
         srv.main(["logout", "not-a-tistory.example.com"])
     assert ei.value.code == 1 and "tistory.com" in capsys.readouterr().err
+
+
+def test_debug_log_level_keeps_httpcore_quiet(monkeypatch):
+    """루트가 DEBUG 가 되면 httpcore 가 응답 Set-Cookie 를 그대로 찍는다 — 미리 막아 둔다."""
+    loggers = [logging.getLogger(name) for name in (None, "httpx", "httpcore")]
+    before = [lg.level for lg in loggers]
+    monkeypatch.setenv("TISTORY_MCP_LOG_LEVEL", "DEBUG")
+    try:
+        srv._setup_logging()
+        # MCPServer 생성자가 먼저 basicConfig 를 부르므로 환경변수만으로는 루트가 INFO 로 남는다.
+        # 최악의 경우를 보려고 루트 수준을 직접 내린다.
+        loggers[0].setLevel(logging.DEBUG)
+        assert logging.getLogger("httpx").isEnabledFor(logging.DEBUG)
+        assert not logging.getLogger("httpcore.http11").isEnabledFor(logging.DEBUG)
+        assert not logging.getLogger("httpcore.connection").isEnabledFor(logging.INFO)
+    finally:
+        for lg, level in zip(loggers, before, strict=True):
+            lg.setLevel(level)

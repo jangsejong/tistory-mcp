@@ -209,7 +209,8 @@ HTML 경로:     치환자 보호 → nh3 sanitize → 치환자 복원
 ### 3.8 그 밖에
 
 - 환경변수는 호출 시점에 읽는다(테스트 격리). 서버는 클라이언트 설정의 `env` 로 값을 받는다.
-- 로그는 stderr 로만 낸다. stdout 은 JSON-RPC 채널이다.
+- 로그는 stderr 로만 낸다. stdout 은 JSON-RPC 채널이다. `httpcore` 로거는 DEBUG 에서 응답
+  헤더(`Set-Cookie` 포함)를 그대로 찍으므로 로그 레벨과 무관하게 WARNING 으로 묶는다.
 - Playwright 는 로그인 함수 안에서만 import 한다. 서버 기동과 조회·발행 도구는 브라우저 없이
   동작한다.
 - 이미지 크기는 파일 선두 64KB 헤더에서 읽는다. JPEG 의 EXIF/ICC 가 64KB 를 넘으면 0 이 남을
