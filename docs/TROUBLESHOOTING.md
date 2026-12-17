@@ -111,7 +111,7 @@
   ```
 
   클라이언트 쪽 도구 타임아웃을 늘릴 수도 있다(예: Codex CLI 의 `tool_timeout_sec`, Claude Code
-  의 서버 항목 `timeout` 또는 `MCP_TOOL_TIMEOUT` — README 의 클라이언트별 설정 참고).
+  의 서버 항목 `timeout` 또는 `MCP_TOOL_TIMEOUT` — [앱별 설정](CLIENTS.md) 참고).
 
 ### 1.5 "로그인은 끝났지만 블로그 도메인 쿠키를 찾지 못했습니다"
 
@@ -128,18 +128,26 @@
 
 ## 2. 설치·클라이언트 등록
 
-### 2.1 macOS GUI 앱이 `uvx` 를 못 찾음
+### 2.1 GUI 앱이 `uvx` 를 못 찾음
 
-- **증상**: Claude Desktop 같은 GUI 앱에서 서버가 "command not found" 로 뜨지 않는다. 터미널에서는
-  `uvx tistory-mcp --version` 이 되는데도.
-- **원인**: GUI 앱은 셸의 `PATH` 를 상속하지 않는다.
-- **조치**: `which uvx` 로 얻은 절대경로를 `command` 에 넣는다.
+- **증상**: Claude Desktop 같은 GUI 앱에서 서버가 뜨지 않거나 도구 목록에 `tistory` 가 없다.
+  터미널에서는 `uvx tistory-mcp --version` 이 되는데도.
+- **원인**: macOS 의 GUI 앱은 셸의 `PATH` 를 상속하지 않는다. Windows 에서는 `uv` 를 설치하기
+  전부터 떠 있던 앱이 바뀐 `PATH` 를 모를 수 있다.
+- **조치 1**: 앱을 완전히 종료했다가 다시 연다(Windows 는 이것으로 풀리는 경우가 있다).
+- **조치 2**: `which uvx`(macOS·Linux) 또는 `where.exe uvx`(Windows)로 얻은 절대경로를
+  `command` 에 넣는다. PowerShell 에서 `.exe` 없이 `where` 만 쓰면 아무것도 나오지 않는다.
 
   ```json
   { "mcpServers": { "tistory": { "command": "/opt/homebrew/bin/uvx", "args": ["tistory-mcp"] } } }
   ```
 
   (`~/.local/bin/uvx` 처럼 홈 아래에 있으면 `~` 를 풀어 쓴 실제 절대경로를 넣는다.)
+  Windows 경로는 JSON 안에서 역슬래시를 두 번 쓴다.
+
+  ```json
+  { "mcpServers": { "tistory": { "command": "C:\\Users\\이름\\.local\\bin\\uvx.exe", "args": ["tistory-mcp"] } } }
+  ```
 
 ### 2.2 도구 목록이 비어 있음 / 서버가 바로 종료됨
 
@@ -171,6 +179,22 @@
 
 파일 저장소와 keyring 은 세션을 공유하지 않는다. 백엔드를 바꾸면 다시 로그인한다.
 keyring 은 macOS Keychain · Linux Secret Service 만 안내 대상이며 Windows 는 지원하지 않는다.
+
+### 2.5 Windows 에서 설정을 저장해도 서버가 안 보임
+
+- **증상**: Claude Desktop 의 구성 편집(Edit Config)으로 설정을 넣고 완전히 종료했다 다시 열어도
+  커넥터(Connectors)에 `tistory` 가 없다. 오류 표시도 없다.
+- **원인**: Windows 설치본에 따라 Edit Config 가 여는 파일과 앱이 읽는 파일이 다르다
+  ([anthropics/claude-code#26073](https://github.com/anthropics/claude-code/issues/26073), 2026-12 현재 미해결).
+- **조치**: 파일 탐색기 주소창에 아래 위치를 차례로 넣어 `claude_desktop_config.json` 을 찾고,
+  수정한 날짜가 가장 최근인 파일에 같은 내용을 넣은 뒤 앱을 완전히 종료했다 다시 연다.
+
+  1. `%LOCALAPPDATA%\Claude-Data` 아래 폴더 — 최근 설치본에서 확인한 위치
+  2. `%LOCALAPPDATA%\Packages` 아래 `Claude_` 로 시작하는 폴더의 `LocalCache\Roaming\Claude`
+  3. `%APPDATA%\Claude` — 공식 문서에 적힌 위치
+
+  앱이 자기 설정을 함께 적어 두는 파일이므로 기존 내용은 지우지 않는다.
+  넣는 방법은 [앱별 설정](CLIENTS.md#claude-desktop) 3번.
 
 ## 3. 호스트·설정
 
@@ -269,6 +293,17 @@ keyring 은 macOS Keychain · Linux Secret Service 만 안내 대상이며 Windo
 | `자동저장 슬롯에 이미 글이 있습니다` | 에디터에서 쓰던 글이 남아 있다. 사용자에게 확인한 뒤 `overwrite=true`, 둘 다 남기려면 비공개 발행 |
 | `허용되지 않는 확장자` / `파일이 너무 큽니다` | png/jpg/jpeg/gif/webp, 20MB 이하 |
 | 업로드 결과의 `width`/`height` 가 0 | JPEG 의 EXIF/ICC 가 커서 선두 64KB 에 크기가 없음 — `width`/`height` 인자로 지정 |
+
+### 4.9 표에 테두리가 없음
+
+- **원인**: 0.2.2 이하로 올린 글이다. 0.2.3 부터 마크다운 표에 에디터와 같은 `border="1"` 이 붙는다.
+- **조치**: 이미 올린 글은 `tistory_update_post` 에 `content_format="markdown"` 으로 본문을 다시 보내야
+  바뀐다. 기본값 `html` 로 보낸 표에는 붙지 않는다.
+
+### 4.10 `tistory_get_post` 본문이 마크다운이 아님
+
+- **원인**: 티스토리는 마크다운을 저장하지 않는다. 돌아오는 것은 스킨으로 렌더된 HTML 이다.
+- **조치**: 수정할 때는 그 HTML 을 되돌려 보내지 말고 새 본문을 써서 보낸다.
 
 ## 5. 디버깅
 

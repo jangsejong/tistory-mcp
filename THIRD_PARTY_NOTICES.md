@@ -51,5 +51,11 @@ This project bundles no third-party source code. Its runtime dependencies — `m
 package's distribution. The Chromium build downloaded by `tistory-mcp install-browser` is
 provided by Playwright and is not part of this package.
 
+## Badge images
+
+The SVG files under `assets/badges/` were generated with [Shields.io](https://shields.io)
+(`MIT OR Apache-2.0`). They are used only in the documentation and are not part of the
+published package.
+
 Tistory and Kakao are trademarks of their respective owners. This project is not affiliated
 with, endorsed by or supported by Kakao Corp. or Tistory.

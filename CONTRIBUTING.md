@@ -111,7 +111,8 @@ ruff 설정은 `line-length = 100` 이지만, E501 은 동아시아 문자를 �
 다음을 함께 넣습니다.
 
 1. `src/tistory_mcp/__init__.py` 의 `__version__` 을 올립니다 (SemVer).
-2. README 의 `## Changelog` 맨 위에 항목을 추가합니다.
+2. README 의 `## Changelog` 맨 위에 항목을 추가하고, 바로 앞 버전 항목은
+   그 아래 「이전 버전」 접기(`<details>`) 안 맨 위로 옮깁니다.
 
    ```markdown
    ### vX.Y.Z (YYYY-MM-DD)
