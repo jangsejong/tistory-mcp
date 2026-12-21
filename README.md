@@ -188,11 +188,6 @@ uvx tistory-mcp login myblog.tistory.com
 ## 라이선스와 감사
 
 [MIT](https://github.com/jangsejong/tistory-mcp/blob/main/LICENSE) 라이선스입니다.
-
-- [kim-se-hee/tistory-mcp](https://github.com/kim-se-hee/tistory-mcp) (MIT) — 티스토리 내부 엔드포인트를 실측해 정리한 `docs/api.md`. 이 저장소의 엔드포인트 지식은 그 문서를 따릅니다. npm 에 `tistory-mcp` 로 배포되는 별개의 TypeScript 프로젝트입니다.
-- [aiarchitecturedev/aiarchitect-blog-mcp](https://github.com/aiarchitecturedev/aiarchitect-blog-mcp) — 도구 annotation 과 fail-closed 패턴을 참고했습니다.
-- [tats-u/markdown-cjk-friendly](https://github.com/tats-u/markdown-cjk-friendly) (MIT) — 한글 옆 굵게 표시 규칙의 아이디어를 따랐습니다. 코드는 가져오지 않았습니다.
-
 MCP 디렉터리: [Glama](https://glama.ai/mcp/servers/jangsejong/tistory-mcp)
 
 ## Changelog
