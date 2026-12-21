@@ -197,6 +197,15 @@ MCP 디렉터리: [Glama](https://glama.ai/mcp/servers/jangsejong/tistory-mcp)
 
 ## Changelog
 
+### v0.2.4 (2026-12-21)
+- 보안: 로그인에 쓰는 Playwright 의 최소 버전을 1.66.1 로 올렸습니다. Playwright 1.65.0~1.66.0 에 들어 있는 Node.js 에 `JSON.parse()` 메모리 손상 취약점([CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability))이 있습니다. 이 서버는 로그인할 때만 Playwright 를 잠깐 띄우며, 이 서버를 통해 취약점이 악용되는 경로는 찾지 못했습니다
+- 업데이트 방법: 2026년 11월 10일~12월 19일에 설치했거나 업데이트했다면 꼭 올려 주세요. 터미널에서 `uvx --refresh tistory-mcp --version` 을 실행해 `0.2.4` 가 나오는지 확인한 뒤 AI 앱을 완전히 종료했다가 다시 켭니다. 다른 방법으로 설치했다면 `uv tool upgrade tistory-mcp` · `pipx upgrade tistory-mcp` · `pip install -U tistory-mcp` 중 맞는 것을 쓰세요
+- 업데이트 뒤 로그인할 때 "브라우저를 열지 못했습니다" 가 나오면 `uvx tistory-mcp install-browser` 를 한 번 실행하세요(Chrome 이나 Edge 가 있으면 필요 없습니다)
+- 도구 변경 없음. 실계정 확인은 하지 않았습니다(가짜 서버로 로그인 흐름만 시험)
+
+<details>
+<summary>이전 버전</summary>
+
 ### v0.2.3 (2026-12-17)
 - 수정: 본문이 말없이 사라지던 문제. 변환·정화 뒤 내용이 남지 않으면 발행·수정을 거부합니다. 닫히지 않은 `<script>`·`<style>`·`<iframe>`·주석 등으로 뒷부분이 잘리는 본문도 거부하고 고치는 방법을 알려 줍니다
 - 수정: `tistory_save_draft` 가 에디터에서 쓰던 자동저장 글을 확인 없이 덮어쓰던 문제. 슬롯에 글이 있으면 거부하고 `overwrite=true` 일 때만 덮어씁니다(인자 추가). 슬롯 상태를 읽지 못하면 저장하지 않습니다
@@ -208,9 +217,6 @@ MCP 디렉터리: [Glama](https://glama.ai/mcp/servers/jangsejong/tistory-mcp)
 - 문서: Windows 용 Claude 앱에서 구성 편집(Edit Config)이 앱이 읽지 않는 파일을 여는 문제의 대처법을 넣었습니다
 - 문서: 영문 README 의 원격 로그인 안내가 `ssh -L` 로 잘못 적혀 있던 것을 `ssh -R` 로 바로잡았습니다
 - 실계정 확인은 하지 않았습니다(가짜 서버 시험만)
-
-<details>
-<summary>이전 버전</summary>
 
 ### v0.2.2 (2026-12-16)
 - 문서: 글 제목·본문이 사용 중인 AI 서비스로 전달된다는 안내와 설치 출처 안내 추가(README 한/영, SECURITY.md)
